@@ -8,7 +8,7 @@ import { TopBar } from '@/shared/ui/TopBar'
 import { authApi, type User } from '../api/authApi'
 import { setAccessToken } from '../api/session'
 import { useSignupOptions } from '../hooks/useSignupOptions'
-import { requiredAgreed, type ConsentValue } from '../lib/consent'
+import { type ConsentValue, greetingName, requiredAgreed } from '../lib/consent'
 import { ConsentForm } from './ConsentForm'
 import { LocationAgreement, type AgreedLocation } from './LocationAgreement'
 import styles from './form.module.css'
@@ -94,7 +94,10 @@ export function SignupProfileForm({ signupToken, name, provider, backTo, onDone 
           </>
         ) : step === 1 ? (
           <>
-            <h1 className={styles.title}>{name}님,<br />약관을 확인해 주세요</h1>
+            <h1 className={styles.title}>
+              {greetingName(profile.name, name) && <>{greetingName(profile.name, name)}님,<br /></>}
+              약관을 확인해 주세요
+            </h1>
             <p className={styles.lead}>[필수] 항목에 동의해야 가입할 수 있어요.</p>
             <ConsentForm docs={options.consents} value={consents} onChange={(v) => { setConsents(v); setError(null) }} />
           </>
