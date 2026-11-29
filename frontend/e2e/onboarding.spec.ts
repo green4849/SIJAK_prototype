@@ -104,6 +104,26 @@ test.describe('위치 권한이 없으면', () => {
     await page.getByRole('button', { name: '가입 완료' }).click()
     await expect(page.getByRole('alert').filter({ hasText: '위치 정보 수집에 동의해 주세요.' })).toBeVisible()
   })
+
+  test('막힌 이유와 허용하는 곳을 알려 주고, 허용한 뒤 [다시 시도]로 이어간다', async ({ page, context }) => {
+    await page.goto('/login/phone')
+    await verifyPhone(page, { name: '정다시', year: '1953', month: '5', day: '6', phone: '01033331111', gender: '여성' })
+    await toLocationStep(page)
+    await page.getByRole('checkbox', { name: /위치 정보 수집 동의/ }).click()
+
+    const help = page.getByRole('alert').filter({ hasText: '위치 사용이 막혀 있어요' })
+    await expect(help).toBeVisible()
+    // '잠시 후 다시' 한 줄이 아니라 어디서 무엇을 누르는지
+    await expect(help).toContainText('위치를')
+    await expect(help).toContainText('허용')
+
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 37.2665, longitude: 127.0473 })
+    await help.getByRole('button', { name: '다시 시도' }).click()
+    await expect(page.getByText('경기도 수원시 영통구 매탄동')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /위치 정보 수집 동의/ })).toBeChecked()
+    await expect(help).toHaveCount(0)
+  })
 })
 
 test('첫 이용에서 프로필 확인 후 세 선택지 중 고른다', async ({ page }) => {
@@ -149,4 +169,29 @@ test('시연용 함께 로그인하기 안내 화면', async ({ page }) => {
   await page.goto('/login')
   await page.getByRole('link', { name: '함께 로그인하기' }).click()
   await expect(page.getByRole('heading', { name: '함께 해요' })).toBeVisible()
+})
+
+test('허용 창에 답하지 않아 시간이 지나면 그 창부터 찾게 한다', async ({ page }) => {
+  // 브라우저가 허용 창을 띄운 채 기다리다 시간이 지난 상황 — 권한은 아직 'prompt'
+  await page.addInitScript(() => {
+    const timeout = { code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'Timeout' }
+    navigator.geolocation.getCurrentPosition = (_ok, fail) => fail?.(timeout as GeolocationPositionError)
+    const query = navigator.permissions.query.bind(navigator.permissions)
+    navigator.permissions.query = (d) =>
+      d.name === 'geolocation' ? Promise.resolve({ state: 'prompt' } as PermissionStatus) : query(d)
+  })
+  await page.goto('/login/phone')
+  await verifyPhone(page, { name: '한기다', year: '1956', month: '2', day: '2', phone: '01022221111', gender: '남성' })
+  await toLocationStep(page)
+  await page.getByRole('checkbox', { name: /위치 정보 수집 동의/ }).click()
+  const help = page.getByRole('alert').filter({ hasText: '위치 허용 창에 답해 주세요' })
+  await expect(help).toBeVisible()
+  await expect(help).toContainText('[허용]')
+  await expect(help.getByRole('button', { name: '다시 시도' })).toBeVisible()
+})
+
+test('약관 화면은 적은 이름으로 인사한다', async ({ page }) => {
+  await page.goto('/login/phone')
+  await verifyPhone(page, { name: '박인사', year: '1955', month: '3', day: '3', phone: '01011112222', gender: '여성' })
+  await expect(page.getByRole('heading', { name: /박인사님,\s*약관을 확인해 주세요/ })).toBeVisible()
 })

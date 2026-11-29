@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { getCurrentPosition, GeoError } from '@/shared/lib/geolocation'
 import { Alert } from '@/shared/ui/Alert'
 import { ICON, ICON_STROKE } from '@/shared/ui/icon'
+import { describeGeoFailure, type GeoHelp } from '../lib/geoHelp'
 import { locateRegion } from '../lib/locateRegion'
+import { LocationHelp } from './LocationHelp'
 import styles from './LocationAgreement.module.css'
 
 export interface AgreedLocation {
@@ -26,9 +28,11 @@ export function LocationAgreement({ regions, onChange }: Props) {
   const [locating, setLocating] = useState(false)
   const [place, setPlace] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [help, setHelp] = useState<GeoHelp | null>(null)
 
   async function toggle(next: boolean) {
     setError(null)
+    setHelp(null)
     if (!next) {
       setAgreed(false)
       setPlace(null)
@@ -47,7 +51,8 @@ export function LocationAgreement({ regions, onChange }: Props) {
       // 위치를 못 읽으면 동의도 되돌린다 — 화면과 실제 상태가 어긋나지 않게
       setAgreed(false)
       onChange(null)
-      setError(e instanceof GeoError ? e.message : '지금은 위치를 찾을 수 없어요. 잠시 후 다시 해 주세요.')
+      if (e instanceof GeoError) setHelp(await describeGeoFailure(e))
+      else setError('지금은 위치를 찾을 수 없어요. 잠시 후 다시 해 주세요.')
     } finally {
       setLocating(false)
     }
@@ -83,6 +88,7 @@ export function LocationAgreement({ regions, onChange }: Props) {
       </p>
 
       {error && <Alert>{error}</Alert>}
+      {help && <LocationHelp help={help} retrying={locating} onRetry={() => void toggle(true)} />}
     </div>
   )
 }

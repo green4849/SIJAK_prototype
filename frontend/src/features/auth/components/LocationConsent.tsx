@@ -6,7 +6,9 @@ import { Alert } from '@/shared/ui/Alert'
 import { Button } from '@/shared/ui/Button'
 import { toast } from '@/shared/lib/toast'
 import { authApi } from '../api/authApi'
+import { describeGeoFailure, type GeoHelp } from '../lib/geoHelp'
 import { useAuth } from '../hooks/useAuth'
+import { LocationHelp } from './LocationHelp'
 import styles from './LocationConsent.module.css'
 import { ICON, ICON_STROKE } from '@/shared/ui/icon'
 
@@ -22,17 +24,20 @@ export function LocationConsent({ onDone }: Props) {
   const { updateUser } = useAuth()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [help, setHelp] = useState<GeoHelp | null>(null)
 
   async function allow() {
     setPending(true)
     setError(null)
+    setHelp(null)
     try {
       const pos = await getCurrentPosition()
       updateUser(await authApi.updateLocation(pos.lat, pos.lng))
       toast('내 위치를 동네 정도로만 저장했어요')
       onDone?.()
     } catch (e) {
-      setError(e instanceof GeoError ? e.message : errorMessage(e))
+      if (e instanceof GeoError) setHelp(await describeGeoFailure(e))
+      else setError(errorMessage(e))
     } finally {
       setPending(false)
     }
@@ -47,9 +52,13 @@ export function LocationConsent({ onDone }: Props) {
         <strong>동네 정도(약 1km)</strong>로만 저장해요.
       </p>
       {error && <Alert>{error}</Alert>}
-      <Button block onClick={allow} disabled={pending}>
-        {pending ? '위치 찾는 중…' : '내 위치 사용하기'}
-      </Button>
+      {help ? (
+        <LocationHelp help={help} retrying={pending} onRetry={() => void allow()} />
+      ) : (
+        <Button block onClick={allow} disabled={pending}>
+          {pending ? '위치 찾는 중…' : '내 위치 사용하기'}
+        </Button>
+      )}
     </div>
   )
 }
